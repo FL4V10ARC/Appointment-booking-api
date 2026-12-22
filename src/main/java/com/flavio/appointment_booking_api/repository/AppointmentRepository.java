@@ -11,5 +11,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findByClient(User client);
 
-    boolean existsByAppointmentTime(LocalDateTime appointmentTime);
+    boolean existsByAppointmentTimeAndStatus(
+            LocalDateTime appointmentTime,
+            String status);
 }

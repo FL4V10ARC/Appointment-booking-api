@@ -43,8 +43,7 @@ class AppointmentServiceTest {
         mockUser.setEmail("flavio@email.com");
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(mockUser.getEmail(), null)
-        );
+                new UsernamePasswordAuthenticationToken(mockUser.getEmail(), null));
 
         when(userRepository.findByEmail(mockUser.getEmail()))
                 .thenReturn(Optional.of(mockUser));
@@ -53,14 +52,13 @@ class AppointmentServiceTest {
     @Test
     void shouldCreateAppointmentSuccessfully() {
 
-        CreateAppointmentRequest request =
-                new CreateAppointmentRequest(LocalDateTime.now().plusDays(1));
+        CreateAppointmentRequest request = new CreateAppointmentRequest(LocalDateTime.now().plusDays(1));
 
-        when(appointmentRepository.existsByAppointmentTime(any()))
+        when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
                 .thenReturn(false);
 
         when(appointmentRepository.save(any()))
-        .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         assertDoesNotThrow(() -> appointmentService.create(request));
 
@@ -70,8 +68,7 @@ class AppointmentServiceTest {
     @Test
     void shouldThrowExceptionWhenDateIsInPast() {
 
-        CreateAppointmentRequest request =
-                new CreateAppointmentRequest(LocalDateTime.now().minusDays(1));
+        CreateAppointmentRequest request = new CreateAppointmentRequest(LocalDateTime.now().minusDays(1));
 
         assertThrows(BusinessException.class,
                 () -> appointmentService.create(request));
@@ -80,10 +77,9 @@ class AppointmentServiceTest {
     @Test
     void shouldThrowExceptionWhenTimeSlotIsTaken() {
 
-        CreateAppointmentRequest request =
-                new CreateAppointmentRequest(LocalDateTime.now().plusDays(1));
+        CreateAppointmentRequest request = new CreateAppointmentRequest(LocalDateTime.now().plusDays(1));
 
-        when(appointmentRepository.existsByAppointmentTime(any()))
+        when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
                 .thenReturn(true);
 
         assertThrows(BusinessException.class,
@@ -98,13 +94,13 @@ class AppointmentServiceTest {
         appointment.setStatus("SCHEDULED");
 
         when(appointmentRepository.findById(1L))
-            .thenReturn(Optional.of(appointment));
+                .thenReturn(Optional.of(appointment));
 
         assertDoesNotThrow(() -> appointmentService.cancel(1L));
 
         assertEquals("CANCELED", appointment.getStatus());
         verify(appointmentRepository, times(1)).save(appointment);
-}
+    }
 
     @Test
     void shouldThrowExceptionWhenUserIsNotOwnerAndNotAdmin() {
@@ -118,11 +114,11 @@ class AppointmentServiceTest {
         appointment.setStatus("SCHEDULED");
 
         when(appointmentRepository.findById(1L))
-            .thenReturn(Optional.of(appointment));
+                .thenReturn(Optional.of(appointment));
 
         assertThrows(BusinessException.class, () -> appointmentService.cancel(1L));
         verify(appointmentRepository, never()).save(any());
-}
+    }
 
     @Test
     void shouldCancelAppointmentWhenUserIsAdmin() {
@@ -136,22 +132,20 @@ class AppointmentServiceTest {
         appointment.setStatus("SCHEDULED");
 
         SecurityContextHolder.getContext().setAuthentication(
-            new UsernamePasswordAuthenticationToken(
-                    mockUser.getEmail(),
-                    null,
-                    List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
-            )
-    );
+                new UsernamePasswordAuthenticationToken(
+                        mockUser.getEmail(),
+                        null,
+                        List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
 
         when(userRepository.findByEmail(mockUser.getEmail()))
-            .thenReturn(Optional.of(mockUser));
+                .thenReturn(Optional.of(mockUser));
 
         when(appointmentRepository.findById(1L))
-            .thenReturn(Optional.of(appointment));
+                .thenReturn(Optional.of(appointment));
 
         assertDoesNotThrow(() -> appointmentService.cancel(1L));
 
         assertEquals("CANCELED", appointment.getStatus());
         verify(appointmentRepository, times(1)).save(appointment);
-}
+    }
 }

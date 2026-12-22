@@ -20,7 +20,7 @@ public class AppointmentService {
     private final UserRepository userRepository;
 
     public AppointmentService(AppointmentRepository appointmentRepository,
-                              UserRepository userRepository) {
+            UserRepository userRepository) {
         this.appointmentRepository = appointmentRepository;
         this.userRepository = userRepository;
     }
@@ -37,7 +37,9 @@ public class AppointmentService {
             throw new BusinessException("Cannot schedule in the past");
         }
 
-        if (appointmentRepository.existsByAppointmentTime(request.appointmentTime())) {
+        if (appointmentRepository.existsByAppointmentTimeAndStatus(
+                request.appointmentTime(),
+                "SCHEDULED")) {
             throw new BusinessException("Time slot already taken");
         }
 
@@ -56,8 +58,7 @@ public class AppointmentService {
                 saved.getId(),
                 client.getEmail(),
                 saved.getAppointmentTime(),
-                saved.getStatus()
-        );
+                saved.getStatus());
     }
 
     public List<AppointmentResponse> myAppointments() {
@@ -69,8 +70,7 @@ public class AppointmentService {
                         a.getId(),
                         client.getEmail(),
                         a.getAppointmentTime(),
-                        a.getStatus()
-                ))
+                        a.getStatus()))
                 .toList();
     }
 
@@ -81,8 +81,7 @@ public class AppointmentService {
                         a.getId(),
                         a.getClient().getEmail(),
                         a.getAppointmentTime(),
-                        a.getStatus()
-                ))
+                        a.getStatus()))
                 .toList();
     }
 
