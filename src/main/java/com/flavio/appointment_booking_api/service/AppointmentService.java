@@ -7,6 +7,8 @@ import com.flavio.appointment_booking_api.entity.User;
 import com.flavio.appointment_booking_api.exception.BusinessException;
 import com.flavio.appointment_booking_api.repository.AppointmentRepository;
 import com.flavio.appointment_booking_api.repository.UserRepository;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +34,9 @@ public class AppointmentService {
                 .getName();
 
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException("User not found"));
+                .orElseThrow(() -> new BusinessException(
+                        "Authenticated user not found",
+                        HttpStatus.UNAUTHORIZED));
     }
 
     private boolean isAdmin() {
@@ -46,13 +50,17 @@ public class AppointmentService {
     public AppointmentResponse create(CreateAppointmentRequest request) {
 
         if (request.appointmentTime().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Cannot schedule in the past");
+            throw new BusinessException(
+                    "Cannot schedule in the past",
+                    HttpStatus.BAD_REQUEST);
         }
 
         if (appointmentRepository.existsByAppointmentTimeAndStatus(
                 request.appointmentTime(),
                 "SCHEDULED")) {
-            throw new BusinessException("Time slot already taken");
+            throw new BusinessException(
+                    "Time slot already taken",
+                    HttpStatus.CONFLICT);
         }
 
         User authenticatedUser = getAuthenticatedUser();
@@ -61,23 +69,29 @@ public class AppointmentService {
         if (isAdmin()) {
 
             if (request.clientId() == null) {
-                throw new BusinessException("clientId is required for ADMIN");
+                throw new BusinessException(
+                        "clientId is required for ADMIN",
+                        HttpStatus.BAD_REQUEST);
             }
 
             client = userRepository.findById(request.clientId())
-                    .orElseThrow(() -> new BusinessException("Client not found"));
+                    .orElseThrow(() -> new BusinessException(
+                            "Client not found",
+                            HttpStatus.NOT_FOUND));
 
             if (client.getRole() == null
                     || !client.getRole().name().equals("CLIENT")) {
                 throw new BusinessException(
-                        "Appointment must be assigned to a CLIENT");
+                        "Appointment must be assigned to a CLIENT",
+                        HttpStatus.BAD_REQUEST);
             }
 
         } else {
 
             if (request.clientId() != null) {
                 throw new BusinessException(
-                        "CLIENT cannot choose another client");
+                        "CLIENT cannot choose another client",
+                        HttpStatus.FORBIDDEN);
             }
 
             client = authenticatedUser;
@@ -127,14 +141,17 @@ public class AppointmentService {
         User user = getAuthenticatedUser();
 
         Appointment appointment = appointmentRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Appointment not found"));
+                .orElseThrow(() -> new BusinessException(
+                        "Appointment not found",
+                        HttpStatus.NOT_FOUND));
 
         boolean isOwner = appointment.getClient().getId().equals(user.getId());
         boolean admin = isAdmin();
 
         if (!isOwner && !admin) {
             throw new BusinessException(
-                    "Not allowed to cancel this appointment");
+                    "Not allowed to cancel this appointment",
+                    HttpStatus.FORBIDDEN);
         }
 
         appointment.setStatus("CANCELED");

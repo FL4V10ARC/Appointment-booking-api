@@ -8,6 +8,8 @@ import com.flavio.appointment_booking_api.enums.Role;
 import com.flavio.appointment_booking_api.exception.BusinessException;
 import com.flavio.appointment_booking_api.repository.UserRepository;
 import com.flavio.appointment_booking_api.security.JwtService;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -23,8 +25,7 @@ public class UserService {
     public UserService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService
-    ) {
+            JwtService jwtService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -32,7 +33,9 @@ public class UserService {
 
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
-            throw new BusinessException("Email already registered");
+            throw new BusinessException(
+                    "Email already registered",
+                    HttpStatus.CONFLICT);
         }
 
         User user = User.builder()
@@ -51,18 +54,23 @@ public class UserService {
                 savedUser.getEmail(),
                 savedUser.getRole().name(),
                 null,
-                "User registered successfully"
-        );
+                "User registered successfully");
     }
 
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new BusinessException("Invalid email or password"));
+                .orElseThrow(() -> new BusinessException(
+                        "Invalid email or password",
+                        HttpStatus.UNAUTHORIZED));
 
-        boolean passwordMatches = passwordEncoder.matches(request.password(), user.getPassword());
+        boolean passwordMatches = passwordEncoder.matches(
+                request.password(),
+                user.getPassword());
 
         if (!passwordMatches) {
-            throw new BusinessException("Invalid email or password");
+            throw new BusinessException(
+                    "Invalid email or password",
+                    HttpStatus.UNAUTHORIZED);
         }
 
         String token = jwtService.generateToken(user.getEmail());
@@ -73,7 +81,6 @@ public class UserService {
                 user.getEmail(),
                 user.getRole().name(),
                 token,
-                "Login successful"
-        );
+                "Login successful");
     }
 }
