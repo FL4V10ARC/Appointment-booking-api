@@ -19,16 +19,28 @@ public class AppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final UserRepository userRepository;
 
-    public AppointmentService(AppointmentRepository appointmentRepository,
+    public AppointmentService(
+            AppointmentRepository appointmentRepository,
             UserRepository userRepository) {
         this.appointmentRepository = appointmentRepository;
         this.userRepository = userRepository;
     }
 
     private User getAuthenticatedUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String email = SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getName();
+
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException("User not found"));
+    }
+
+    private boolean isAdmin() {
+        return SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getAuthorities()
+                .stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
     }
 
     public AppointmentResponse create(CreateAppointmentRequest request) {
@@ -43,16 +55,42 @@ public class AppointmentService {
             throw new BusinessException("Time slot already taken");
         }
 
-        User client = getAuthenticatedUser();
+        User authenticatedUser = getAuthenticatedUser();
+        User client;
 
-        Appointment ap = Appointment.builder()
+        if (isAdmin()) {
+
+            if (request.clientId() == null) {
+                throw new BusinessException("clientId is required for ADMIN");
+            }
+
+            client = userRepository.findById(request.clientId())
+                    .orElseThrow(() -> new BusinessException("Client not found"));
+
+            if (client.getRole() == null
+                    || !client.getRole().name().equals("CLIENT")) {
+                throw new BusinessException(
+                        "Appointment must be assigned to a CLIENT");
+            }
+
+        } else {
+
+            if (request.clientId() != null) {
+                throw new BusinessException(
+                        "CLIENT cannot choose another client");
+            }
+
+            client = authenticatedUser;
+        }
+
+        Appointment appointment = Appointment.builder()
                 .client(client)
                 .appointmentTime(request.appointmentTime())
                 .status("SCHEDULED")
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        Appointment saved = appointmentRepository.save(ap);
+        Appointment saved = appointmentRepository.save(appointment);
 
         return new AppointmentResponse(
                 saved.getId(),
@@ -66,43 +104,40 @@ public class AppointmentService {
 
         return appointmentRepository.findByClient(client)
                 .stream()
-                .map(a -> new AppointmentResponse(
-                        a.getId(),
-                        client.getEmail(),
-                        a.getAppointmentTime(),
-                        a.getStatus()))
+                .map(appointment -> new AppointmentResponse(
+                        appointment.getId(),
+                        appointment.getClient().getEmail(),
+                        appointment.getAppointmentTime(),
+                        appointment.getStatus()))
                 .toList();
     }
 
     public List<AppointmentResponse> all() {
         return appointmentRepository.findAll()
                 .stream()
-                .map(a -> new AppointmentResponse(
-                        a.getId(),
-                        a.getClient().getEmail(),
-                        a.getAppointmentTime(),
-                        a.getStatus()))
+                .map(appointment -> new AppointmentResponse(
+                        appointment.getId(),
+                        appointment.getClient().getEmail(),
+                        appointment.getAppointmentTime(),
+                        appointment.getStatus()))
                 .toList();
     }
 
     public void cancel(Long id) {
         User user = getAuthenticatedUser();
 
-        Appointment ap = appointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("Appointment not found"));
 
-        boolean isOwner = ap.getClient().getId().equals(user.getId());
-        boolean isAdmin = SecurityContextHolder.getContext()
-                .getAuthentication()
-                .getAuthorities()
-                .stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        boolean isOwner = appointment.getClient().getId().equals(user.getId());
+        boolean admin = isAdmin();
 
-        if (!isOwner && !isAdmin) {
-            throw new BusinessException("Not allowed to cancel this appointment");
+        if (!isOwner && !admin) {
+            throw new BusinessException(
+                    "Not allowed to cancel this appointment");
         }
 
-        ap.setStatus("CANCELED");
-        appointmentRepository.save(ap);
+        appointment.setStatus("CANCELED");
+        appointmentRepository.save(appointment);
     }
 }

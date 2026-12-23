@@ -17,46 +17,46 @@ import org.springframework.web.cors.CorsConfigurationSource;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtFilter;
-    private final CorsConfigurationSource corsConfigurationSource;
+        private final JwtAuthenticationFilter jwtFilter;
+        private final CorsConfigurationSource corsConfigurationSource;
 
-    public SecurityConfig(
-            JwtAuthenticationFilter jwtFilter,
-            CorsConfigurationSource corsConfigurationSource) {
-        this.jwtFilter = jwtFilter;
-        this.corsConfigurationSource = corsConfigurationSource;
-    }
+        public SecurityConfig(
+                        JwtAuthenticationFilter jwtFilter,
+                        CorsConfigurationSource corsConfigurationSource) {
+                this.jwtFilter = jwtFilter;
+                this.corsConfigurationSource = corsConfigurationSource;
+        }
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        @Bean
+        public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-        http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(exception -> exception
-                        .authenticationEntryPoint(
-                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/test",
-                                "/auth/**",
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/appointments")
-                        .hasAnyRole("CLIENT", "ADMIN")
-                        .requestMatchers("/appointments/me")
-                        .hasAnyRole("CLIENT", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/appointments")
-                        .hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/appointments/**")
-                        .hasAnyRole("CLIENT", "ADMIN")
-                        .anyRequest().authenticated())
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+                http
+                                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                                .csrf(csrf -> csrf.disable())
+                                .sessionManagement(session -> session
+                                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                .exceptionHandling(exception -> exception
+                                                .authenticationEntryPoint(
+                                                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                                .authorizeHttpRequests(auth -> auth
+                                                .requestMatchers(
+                                                                "/test",
+                                                                "/auth/**",
+                                                                "/v3/api-docs/**",
+                                                                "/swagger-ui/**",
+                                                                "/swagger-ui.html")
+                                                .permitAll()
+                                                .requestMatchers(HttpMethod.POST, "/appointments")
+                                                .hasAnyRole("CLIENT", "ADMIN")
+                                                .requestMatchers(HttpMethod.GET, "/appointments/me")
+                                                .hasRole("CLIENT")
+                                                .requestMatchers(HttpMethod.GET, "/appointments")
+                                                .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.DELETE, "/appointments/**")
+                                                .hasAnyRole("CLIENT", "ADMIN")
+                                                .anyRequest().authenticated())
+                                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
-        return http.build();
-    }
+                return http.build();
+        }
 }

@@ -3,19 +3,23 @@ package com.flavio.appointment_booking_api.service;
 import com.flavio.appointment_booking_api.dto.appointment.CreateAppointmentRequest;
 import com.flavio.appointment_booking_api.entity.Appointment;
 import com.flavio.appointment_booking_api.entity.User;
+import com.flavio.appointment_booking_api.enums.Role;
 import com.flavio.appointment_booking_api.exception.BusinessException;
 import com.flavio.appointment_booking_api.repository.AppointmentRepository;
 import com.flavio.appointment_booking_api.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.*;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDateTime;
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,129 +27,228 @@ import static org.mockito.Mockito.*;
 
 class AppointmentServiceTest {
 
-    @Mock
-    private AppointmentRepository appointmentRepository;
+        @Mock
+        private AppointmentRepository appointmentRepository;
 
-    @Mock
-    private UserRepository userRepository;
+        @Mock
+        private UserRepository userRepository;
 
-    @InjectMocks
-    private AppointmentService appointmentService;
+        @InjectMocks
+        private AppointmentService appointmentService;
 
-    private User mockUser;
+        private User mockUser;
 
-    @BeforeEach
-    void setup() {
-        MockitoAnnotations.openMocks(this);
+        @BeforeEach
+        void setup() {
+                MockitoAnnotations.openMocks(this);
 
-        mockUser = new User();
-        mockUser.setId(1L);
-        mockUser.setEmail("flavio@email.com");
+                mockUser = new User();
+                mockUser.setId(1L);
+                mockUser.setEmail("flavio@email.com");
+                mockUser.setRole(Role.CLIENT);
 
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(mockUser.getEmail(), null));
+                SecurityContextHolder.getContext().setAuthentication(
+                                new UsernamePasswordAuthenticationToken(
+                                                mockUser.getEmail(),
+                                                null,
+                                                List.of(new SimpleGrantedAuthority("ROLE_CLIENT"))));
 
-        when(userRepository.findByEmail(mockUser.getEmail()))
-                .thenReturn(Optional.of(mockUser));
-    }
+                when(userRepository.findByEmail(mockUser.getEmail()))
+                                .thenReturn(Optional.of(mockUser));
+        }
 
-    @Test
-    void shouldCreateAppointmentSuccessfully() {
+        @AfterEach
+        void tearDown() {
+                SecurityContextHolder.clearContext();
+        }
 
-        CreateAppointmentRequest request = new CreateAppointmentRequest(LocalDateTime.now().plusDays(1));
+        @Test
+        void shouldCreateAppointmentSuccessfully() {
 
-        when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
-                .thenReturn(false);
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().plusDays(1),
+                                null);
 
-        when(appointmentRepository.save(any()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
+                                .thenReturn(false);
 
-        assertDoesNotThrow(() -> appointmentService.create(request));
+                when(appointmentRepository.save(any()))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        verify(appointmentRepository, times(1)).save(any());
-    }
+                assertDoesNotThrow(() -> appointmentService.create(request));
 
-    @Test
-    void shouldThrowExceptionWhenDateIsInPast() {
+                verify(appointmentRepository, times(1)).save(argThat(
+                                appointment -> appointment.getClient().equals(mockUser)));
+        }
 
-        CreateAppointmentRequest request = new CreateAppointmentRequest(LocalDateTime.now().minusDays(1));
+        @Test
+        void shouldAllowAdminToCreateAppointmentForClient() {
 
-        assertThrows(BusinessException.class,
-                () -> appointmentService.create(request));
-    }
+                User admin = mockUser;
+                admin.setRole(Role.ADMIN);
 
-    @Test
-    void shouldThrowExceptionWhenTimeSlotIsTaken() {
+                User client = new User();
+                client.setId(2L);
+                client.setEmail("cliente@email.com");
+                client.setRole(Role.CLIENT);
 
-        CreateAppointmentRequest request = new CreateAppointmentRequest(LocalDateTime.now().plusDays(1));
+                SecurityContextHolder.getContext().setAuthentication(
+                                new UsernamePasswordAuthenticationToken(
+                                                admin.getEmail(),
+                                                null,
+                                                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
 
-        when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
-                .thenReturn(true);
+                when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
+                                .thenReturn(false);
 
-        assertThrows(BusinessException.class,
-                () -> appointmentService.create(request));
-    }
+                when(userRepository.findById(2L))
+                                .thenReturn(Optional.of(client));
 
-    @Test
-    void shouldCancelAppointmentWhenUserIsOwner() {
-        Appointment appointment = new Appointment();
-        appointment.setId(1L);
-        appointment.setClient(mockUser);
-        appointment.setStatus("SCHEDULED");
+                when(appointmentRepository.save(any()))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(appointmentRepository.findById(1L))
-                .thenReturn(Optional.of(appointment));
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().plusDays(1),
+                                2L);
 
-        assertDoesNotThrow(() -> appointmentService.cancel(1L));
+                assertDoesNotThrow(() -> appointmentService.create(request));
 
-        assertEquals("CANCELED", appointment.getStatus());
-        verify(appointmentRepository, times(1)).save(appointment);
-    }
+                verify(appointmentRepository).save(argThat(
+                                appointment -> appointment.getClient().equals(client)));
+        }
 
-    @Test
-    void shouldThrowExceptionWhenUserIsNotOwnerAndNotAdmin() {
-        User otherUser = new User();
-        otherUser.setId(2L);
-        otherUser.setEmail("other@email.com");
+        @Test
+        void shouldThrowExceptionWhenAdminDoesNotProvideClientId() {
 
-        Appointment appointment = new Appointment();
-        appointment.setId(1L);
-        appointment.setClient(otherUser);
-        appointment.setStatus("SCHEDULED");
+                mockUser.setRole(Role.ADMIN);
 
-        when(appointmentRepository.findById(1L))
-                .thenReturn(Optional.of(appointment));
+                SecurityContextHolder.getContext().setAuthentication(
+                                new UsernamePasswordAuthenticationToken(
+                                                mockUser.getEmail(),
+                                                null,
+                                                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
 
-        assertThrows(BusinessException.class, () -> appointmentService.cancel(1L));
-        verify(appointmentRepository, never()).save(any());
-    }
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().plusDays(1),
+                                null);
 
-    @Test
-    void shouldCancelAppointmentWhenUserIsAdmin() {
-        User otherUser = new User();
-        otherUser.setId(2L);
-        otherUser.setEmail("other@email.com");
+                when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
+                                .thenReturn(false);
 
-        Appointment appointment = new Appointment();
-        appointment.setId(1L);
-        appointment.setClient(otherUser);
-        appointment.setStatus("SCHEDULED");
+                assertThrows(
+                                BusinessException.class,
+                                () -> appointmentService.create(request));
 
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(
-                        mockUser.getEmail(),
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+                verify(appointmentRepository, never()).save(any());
+        }
 
-        when(userRepository.findByEmail(mockUser.getEmail()))
-                .thenReturn(Optional.of(mockUser));
+        @Test
+        void shouldThrowExceptionWhenClientTriesToChooseAnotherClient() {
 
-        when(appointmentRepository.findById(1L))
-                .thenReturn(Optional.of(appointment));
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().plusDays(1),
+                                2L);
 
-        assertDoesNotThrow(() -> appointmentService.cancel(1L));
+                when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
+                                .thenReturn(false);
 
-        assertEquals("CANCELED", appointment.getStatus());
-        verify(appointmentRepository, times(1)).save(appointment);
-    }
+                assertThrows(
+                                BusinessException.class,
+                                () -> appointmentService.create(request));
+
+                verify(appointmentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldThrowExceptionWhenDateIsInPast() {
+
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().minusDays(1),
+                                null);
+
+                assertThrows(
+                                BusinessException.class,
+                                () -> appointmentService.create(request));
+        }
+
+        @Test
+        void shouldThrowExceptionWhenTimeSlotIsTaken() {
+
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().plusDays(1),
+                                null);
+
+                when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
+                                .thenReturn(true);
+
+                assertThrows(
+                                BusinessException.class,
+                                () -> appointmentService.create(request));
+        }
+
+        @Test
+        void shouldCancelAppointmentWhenUserIsOwner() {
+
+                Appointment appointment = new Appointment();
+                appointment.setId(1L);
+                appointment.setClient(mockUser);
+                appointment.setStatus("SCHEDULED");
+
+                when(appointmentRepository.findById(1L))
+                                .thenReturn(Optional.of(appointment));
+
+                assertDoesNotThrow(() -> appointmentService.cancel(1L));
+
+                assertEquals("CANCELED", appointment.getStatus());
+                verify(appointmentRepository, times(1)).save(appointment);
+        }
+
+        @Test
+        void shouldThrowExceptionWhenUserIsNotOwnerAndNotAdmin() {
+
+                User otherUser = new User();
+                otherUser.setId(2L);
+                otherUser.setEmail("other@email.com");
+
+                Appointment appointment = new Appointment();
+                appointment.setId(1L);
+                appointment.setClient(otherUser);
+                appointment.setStatus("SCHEDULED");
+
+                when(appointmentRepository.findById(1L))
+                                .thenReturn(Optional.of(appointment));
+
+                assertThrows(
+                                BusinessException.class,
+                                () -> appointmentService.cancel(1L));
+
+                verify(appointmentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldCancelAppointmentWhenUserIsAdmin() {
+
+                User otherUser = new User();
+                otherUser.setId(2L);
+                otherUser.setEmail("other@email.com");
+
+                Appointment appointment = new Appointment();
+                appointment.setId(1L);
+                appointment.setClient(otherUser);
+                appointment.setStatus("SCHEDULED");
+
+                SecurityContextHolder.getContext().setAuthentication(
+                                new UsernamePasswordAuthenticationToken(
+                                                mockUser.getEmail(),
+                                                null,
+                                                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+
+                when(appointmentRepository.findById(1L))
+                                .thenReturn(Optional.of(appointment));
+
+                assertDoesNotThrow(() -> appointmentService.cancel(1L));
+
+                assertEquals("CANCELED", appointment.getStatus());
+                verify(appointmentRepository, times(1)).save(appointment);
+        }
 }

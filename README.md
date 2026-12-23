@@ -1,224 +1,301 @@
-[![PT](https://img.shields.io/badge/🇧🇷-Português-2ea44f?style=for-the-badge)](./README.pt.md)
-[![EN](https://img.shields.io/badge/🇺🇸-English-0A66C2?style=for-the-badge)](./README.md)
+<div align="center">
 
----
+# Appointment Booking API
 
-# 📅 Appointment Booking API
+**REST API for appointment scheduling, built for freelancers and small businesses**
 
-[![Java](https://img.shields.io/badge/Java%2021-ED8B00?logo=java&logoColor=white)](https://www.java.com)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot%203-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Spring Security](https://img.shields.io/badge/Spring%20Security-6DB33F?logo=springsecurity&logoColor=white)](https://spring.io/projects/spring-security)
-[![JWT](https://img.shields.io/badge/JWT-000000?logo=jsonwebtokens&logoColor=white)](https://jwt.io)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![Flyway](https://img.shields.io/badge/Flyway-CC0200?logo=flyway&logoColor=white)](https://flywaydb.org)
-[![JUnit5](https://img.shields.io/badge/JUnit%205-25A162?logo=junit5&logoColor=white)](https://junit.org/junit5)
-[![Mockito](https://img.shields.io/badge/Mockito-6DB33F?logo=mockito&logoColor=white)](https://site.mockito.org/)
-[![Swagger](https://img.shields.io/badge/Swagger-85EA2D?logo=swagger&logoColor=black)](https://swagger.io)
+JWT authentication · Role-based access control · Real business rules · Automated tests
 
-> REST API for appointment management with JWT authentication, role-based access control, real business rules and unit tests with Mockito.
+![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
+![Flyway](https://img.shields.io/badge/Flyway-CC0200?style=for-the-badge&logo=flyway&logoColor=white)
+![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)
+
+[Português](./README.pt.md) · **English**
+
+[About](#about) ·
+[Architecture](#architecture) ·
+[Permissions](#roles-and-permissions) ·
+[Getting started](#getting-started) ·
+[Endpoints](#endpoints) ·
+[Tests](#tests)
+
+</div>
 
 ---
 
 ## About
 
-The **Appointment Booking API** simulates a real-world service scheduling system. Built focusing on backend best practices: JWT security, layered architecture, data validation, global exception handling and test coverage.
+The **Appointment Booking API** simulates the scheduling system of a business run by a single professional, such as a barber, a manicurist or a consultant.
+
+Clients book, view and cancel their own appointments. The professional, acting as administrator, oversees the whole schedule, books on behalf of clients and can cancel any appointment.
+
+### Highlights
+
+- **Stateless security:** JWT authentication with Spring Security and passwords hashed with BCrypt.
+- **No double booking:** the rule is checked in the service and enforced by a unique index in the database.
+- **Reusable time slots:** once canceled, a slot becomes available again.
+- **Versioned database:** Flyway creates and evolves the tables automatically.
+- **Documented API:** every endpoint can be tried out in Swagger UI.
 
 ---
 
-## API Flow
+## Architecture
 
+A layered application in which every request goes through security before reaching the business rules.
+
+```mermaid
+flowchart LR
+    A["Client<br/>or Admin"] --> B["Security<br/>JWT and role"]
+    B --> C["Controller<br/>HTTP"]
+    C --> D["Service<br/>Rules"]
+    D --> E["Repository<br/>Data"]
+    E --> F[("PostgreSQL")]
 ```
-Client
-  │
-  ▼
-[JwtAuthenticationFilter] → validates Bearer token on every request
-  │
-  ▼
-[SecurityConfig] → checks ROLE (CLIENT / ADMIN)
-  │
-  ├── POST /auth/**              → public (register, login)
-  ├── POST /appointments         → CLIENT only  → 201 Created
-  ├── GET  /appointments/me      → CLIENT only  → 200 OK
-  ├── GET  /appointments         → ADMIN only   → 200 OK
-  └── DELETE /appointments/{id}  → CLIENT (own) | ADMIN → 204 No Content
-  │
-  ▼
-Controller → Service → Repository → PostgreSQL
-```
+
+### Tech stack
+
+| Layer                  | Technology                             |
+| ---------------------- | -------------------------------------- |
+| Language and framework | Java 21, Spring Boot 3                 |
+| Security               | Spring Security, JWT, BCrypt           |
+| Persistence            | PostgreSQL, Spring Data JPA, Hibernate |
+| Migrations             | Flyway                                 |
+| Tests                  | JUnit 5, Mockito, MockMvc              |
+| Documentation          | SpringDoc OpenAPI (Swagger UI)         |
+| Build                  | Maven                                  |
 
 ---
 
-## Tech Stack
+## Roles and permissions
 
-| Layer         | Technology                     |
-| ------------- | ------------------------------ |
-| Language      | Java 21                        |
-| Framework     | Spring Boot 3                  |
-| Security      | Spring Security + JWT          |
-| Database      | PostgreSQL                     |
-| ORM           | JPA / Hibernate                |
-| Migrations    | Flyway                         |
-| Build         | Maven                          |
-| Tests         | JUnit 5 + Mockito              |
-| Documentation | SpringDoc OpenAPI (Swagger UI) |
+| Action                  | Endpoint                    |     CLIENT     |    ADMIN     |
+| ----------------------- | --------------------------- | :------------: | :----------: |
+| Create account          | `POST /auth/register`       |     Public     |    Public    |
+| Log in                  | `POST /auth/login`          |     Public     |    Public    |
+| Book                    | `POST /appointments`        | For themselves | For a client |
+| View own appointments   | `GET /appointments/me`      |       ✅       |      ❌      |
+| View the whole schedule | `GET /appointments`         |       ❌       |      ✅      |
+| Cancel                  | `DELETE /appointments/{id}` |    Own only    |     Any      |
 
----
+> [!NOTE]
+> Every account registered through the API is created as CLIENT. To set up an administrator, see [Create an ADMIN](#create-an-admin).
 
-## Roles & Permissions
+### Business rules
 
-| Endpoint                  |  CLIENT  | ADMIN |
-| ------------------------- | :------: | :---: |
-| POST /auth/register       |    ✅    |  ✅   |
-| POST /auth/login          |    ✅    |  ✅   |
-| POST /appointments        |    ✅    |  ❌   |
-| GET /appointments/me      |    ✅    |  ❌   |
-| GET /appointments         |    ❌    |  ✅   |
-| DELETE /appointments/{id} | own only |  ✅   |
+1. Appointments cannot be booked in the past.
+2. Each time slot holds only one active appointment.
+3. A canceled time slot becomes available again.
+4. A CLIENT always books in their own name and cannot send `clientId`.
+5. An ADMIN must provide the `clientId` of a user with the CLIENT role.
 
 ---
 
-## Business Rules
+## Getting started
 
-- Appointments cannot be scheduled in the past
-- Time slot conflicts are not allowed
-- CLIENT can only access and cancel their own appointments
-- ADMIN can access and cancel any appointment
+**Prerequisites:** Java 21 and PostgreSQL. Maven comes with the project through the Maven Wrapper.
 
----
-
-## Unit Tests
-
-Coverage with **JUnit 5 + Mockito** for both main services:
-
-**AppointmentService**
-
-- Successfully creates appointment
-- Rejects past date
-- Rejects time slot conflict
-- Allows owner (CLIENT) to cancel
-- Rejects cancellation by unauthorized user
-- Allows ADMIN to cancel another user's appointment
-
-**UserService**
-
-- Successfully registers user
-- Rejects duplicate email
-- Successfully logs in
-- Rejects invalid password
-- Rejects non-existent user
-
----
-
-## Running the project
-
-### Prerequisites
-
-- Java 21
-- PostgreSQL running locally
-- Maven
-
-### 1. Clone the repository
+**1. Clone the repository**
 
 ```bash
-git clone https://github.com/FL4V10ARC/appointment-booking-api.git
-cd appointment-booking-api
+git clone https://github.com/FL4V10ARC/Appointment-booking-api.git
+cd Appointment-booking-api
 ```
 
-### 2. Create the database
+**2. Create the database**
 
 ```sql
 CREATE DATABASE appointment_booking;
 ```
 
-### 3. Configure `application.properties`
+**3. Configure the application**
 
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/appointment_booking
-spring.datasource.username=postgres
-spring.datasource.password=YOUR_PASSWORD
+```bash
+cp src/main/resources/application.properties.example src/main/resources/application.properties
 ```
 
-### 4. Run the application
+Edit the copied file with your own values:
+
+| Property                     | Description                                            |
+| ---------------------------- | ------------------------------------------------------ |
+| `spring.datasource.url`      | Database address                                       |
+| `spring.datasource.username` | PostgreSQL user                                        |
+| `spring.datasource.password` | PostgreSQL password                                    |
+| `jwt.secret`                 | Token signing key, with **at least 32 characters**     |
+| `jwt.expiration`             | Token lifetime in milliseconds (`86400000` = 24 hours) |
+
+> [!IMPORTANT]
+> `application.properties` holds credentials and is listed in `.gitignore`. Do not commit it.
+
+**4. Start the application**
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-### 5. Run the tests
+On Windows, use `.\mvnw.cmd spring-boot:run`. The API runs at `http://localhost:8080`.
 
-```bash
-./mvnw test
+### Create an ADMIN
+
+Register a user through `POST /auth/register` and change their role in the database:
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'admin@email.com';
 ```
 
 ---
 
 ## Endpoints
 
-### Authentication
+Appointment routes require the `Authorization: Bearer <token>` header.
 
-```bash
-# Register
+<details>
+<summary><b>Register and log in</b></summary>
+
+```http
 POST /auth/register
-{
-  "name": "Flávio",
-  "email": "flavio@email.com",
-  "password": "123456"
-}
+Content-Type: application/json
 
-# Login → returns JWT
-POST /auth/login
 {
-  "email": "flavio@email.com",
+  "name": "João",
+  "email": "joao@email.com",
   "password": "123456"
 }
 ```
 
-### Appointments
+```http
+POST /auth/login
+Content-Type: application/json
 
-```bash
-# Create appointment → 201 Created
+{
+  "email": "joao@email.com",
+  "password": "123456"
+}
+```
+
+Login returns the JWT in the `token` field.
+
+</details>
+
+<details>
+<summary><b>Create an appointment</b></summary>
+
+As CLIENT:
+
+```http
 POST /appointments
 Authorization: Bearer <token>
-{ "appointmentTime": "2025-12-01T10:00:00" }
+Content-Type: application/json
 
-# My appointments → 200 OK
+{
+  "appointmentTime": "2030-12-01T10:00:00"
+}
+```
+
+As ADMIN, on behalf of a client:
+
+```http
+POST /appointments
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "appointmentTime": "2030-12-01T10:00:00",
+  "clientId": 2
+}
+```
+
+Response `201 Created`:
+
+```json
+{
+  "id": 1,
+  "clientEmail": "joao@email.com",
+  "appointmentTime": "2030-12-01T10:00:00",
+  "status": "SCHEDULED"
+}
+```
+
+</details>
+
+<details>
+<summary><b>View and cancel</b></summary>
+
+```http
 GET /appointments/me
 Authorization: Bearer <token>
+```
 
-# All appointments (ADMIN) → 200 OK
+```http
 GET /appointments
 Authorization: Bearer <token>
+```
 
-# Cancel appointment → 204 No Content
-DELETE /appointments/{id}
+```http
+DELETE /appointments/1
 Authorization: Bearer <token>
 ```
 
+Queries return `200 OK`, and cancellation returns `204 No Content`.
+
+</details>
+
+### Error responses
+
+| Status | When it happens                      |
+| :----: | ------------------------------------ |
+| `400`  | Invalid data or broken business rule |
+| `401`  | Missing, invalid or expired token    |
+| `403`  | Role not allowed on the route        |
+
+`400` errors share a single format:
+
+```json
+{
+  "timestamp": "2030-11-20T14:30:00",
+  "status": 400,
+  "error": "Business Error",
+  "message": "Time slot already taken",
+  "path": "/appointments"
+}
+```
+
+### Swagger UI
+
+With the application running, open `http://localhost:8080/swagger-ui/index.html`. Log in, copy the token, click **Authorize** and paste only the token, without the `Bearer` prefix.
+
+![Swagger UI](./docs/swagger-home.jpeg)
+
 ---
 
-## Interactive Documentation (Swagger)
+## Tests
 
-![Swagger](./docs/swagger-home.jpeg)
-
-With the application running, access:
-
-```
-http://localhost:8080/swagger-ui/index.html
+```bash
+./mvnw test
 ```
 
-To test authenticated endpoints:
+| Suite                  | What is verified                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **AppointmentService** | Creation by CLIENT and ADMIN, missing or forbidden `clientId`, past dates, time slot conflicts and cancellation permissions |
+| **UserService**        | Registration, duplicate email, login, invalid password and non-existent user                                                |
+| **JWT authentication** | Valid, missing, invalid, expired, wrongly signed tokens and tokens from another user                                        |
 
-1. Login at `POST /auth/login`
-2. Copy the returned token
-3. Click **Authorize** in Swagger
-4. Paste: `Bearer YOUR_TOKEN`
+The startup test uses the PostgreSQL database configured in step 3, so it must be running.
 
 ---
 
-## Author
+<div align="center">
+
+### Author
 
 **Flávio Carvalho**
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Flávio%20Carvalho-0A66C2?logo=linkedin&logoColor=white)](https://linkedin.com/in/flávio-c)
-[![GitHub](https://img.shields.io/badge/GitHub-FL4V10ARC-181717?logo=github&logoColor=white)](https://github.com/FL4V10ARC)
-[![Email](https://img.shields.io/badge/Email-flaviocarvalho9029@gmail.com-D14836?logo=gmail&logoColor=white)](mailto:flaviocarvalho9029@gmail.com)
+Software Engineering student · Java Backend Developer
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/flavio-h-carvalho)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/FL4V10ARC)
+[![Email](https://img.shields.io/badge/Email-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:flaviocarvalho9029@gmail.com)
+
+</div>
