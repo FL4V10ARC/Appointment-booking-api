@@ -40,7 +40,6 @@ public class SecurityConfig {
                                                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                                 .authorizeHttpRequests(auth -> auth
                                                 .requestMatchers(
-                                                                "/test",
                                                                 "/auth/**",
                                                                 "/v3/api-docs/**",
                                                                 "/swagger-ui/**",
