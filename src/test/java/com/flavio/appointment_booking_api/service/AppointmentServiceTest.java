@@ -16,6 +16,7 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.HttpStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,6 +24,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class AppointmentServiceTest {
@@ -115,6 +117,71 @@ class AppointmentServiceTest {
 
                 verify(appointmentRepository).save(argThat(
                                 appointment -> appointment.getClient().equals(client)));
+        }
+
+        @Test
+        void shouldThrowNotFoundWhenAdminProvidesNonExistingClientId() {
+
+                mockUser.setRole(Role.ADMIN);
+
+                SecurityContextHolder.getContext().setAuthentication(
+                                new UsernamePasswordAuthenticationToken(
+                                                mockUser.getEmail(),
+                                                null,
+                                                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+
+                when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
+                                .thenReturn(false);
+
+                when(userRepository.findById(999L))
+                                .thenReturn(Optional.empty());
+
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().plusDays(1),
+                                999L);
+
+                BusinessException exception = assertThrows(
+                                BusinessException.class,
+                                () -> appointmentService.create(request));
+
+                assertEquals(HttpStatus.NOT_FOUND, exception.getStatus());
+
+                verify(appointmentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldThrowBadRequestWhenAdminProvidesAnotherAdminId() {
+
+                mockUser.setRole(Role.ADMIN);
+
+                SecurityContextHolder.getContext().setAuthentication(
+                                new UsernamePasswordAuthenticationToken(
+                                                mockUser.getEmail(),
+                                                null,
+                                                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+
+                User anotherAdmin = new User();
+                anotherAdmin.setId(2L);
+                anotherAdmin.setEmail("anotheradmin@email.com");
+                anotherAdmin.setRole(Role.ADMIN);
+
+                when(appointmentRepository.existsByAppointmentTimeAndStatus(any(), any()))
+                                .thenReturn(false);
+
+                when(userRepository.findById(2L))
+                                .thenReturn(Optional.of(anotherAdmin));
+
+                CreateAppointmentRequest request = new CreateAppointmentRequest(
+                                LocalDateTime.now().plusDays(1),
+                                2L);
+
+                BusinessException exception = assertThrows(
+                                BusinessException.class,
+                                () -> appointmentService.create(request));
+
+                assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+
+                verify(appointmentRepository, never()).save(any());
         }
 
         @Test

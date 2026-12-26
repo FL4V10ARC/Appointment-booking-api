@@ -52,6 +52,8 @@ public class SecurityConfig {
                                                 .hasRole("CLIENT")
                                                 .requestMatchers(HttpMethod.GET, "/appointments")
                                                 .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.GET, "/users")
+                                                .hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.DELETE, "/appointments/**")
                                                 .hasAnyRole("CLIENT", "ADMIN")
                                                 .anyRequest().authenticated())

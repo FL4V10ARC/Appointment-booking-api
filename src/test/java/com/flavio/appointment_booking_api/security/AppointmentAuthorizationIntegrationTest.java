@@ -4,6 +4,9 @@ package com.flavio.appointment_booking_api.security;
 import com.flavio.appointment_booking_api.config.CorsConfig;
 import com.flavio.appointment_booking_api.controller.AppointmentController;
 import com.flavio.appointment_booking_api.service.AppointmentService;
+import com.flavio.appointment_booking_api.controller.UserController;
+import com.flavio.appointment_booking_api.dto.user.UserResponse;
+import com.flavio.appointment_booking_api.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -20,118 +23,154 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = AppointmentController.class)
+@WebMvcTest(controllers = {
+                AppointmentController.class,
+                UserController.class
+})
 @AutoConfigureMockMvc
 @Import({
-        SecurityConfig.class,
-        JwtAuthenticationFilter.class,
-        CorsConfig.class,
-        JwtService.class
+                SecurityConfig.class,
+                JwtAuthenticationFilter.class,
+                CorsConfig.class,
+                JwtService.class
 })
 @TestPropertySource(properties = {
-        "jwt.secret=01234567890123456789012345678901",
-        "jwt.expiration=86400000"
+                "jwt.secret=01234567890123456789012345678901",
+                "jwt.expiration=86400000"
 })
 class AppointmentAuthorizationIntegrationTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @Autowired
-    private JwtService jwtService;
+        @Autowired
+        private JwtService jwtService;
 
-    @MockitoBean
-    private CustomUserDetailsService userDetailsService;
+        @MockitoBean
+        private CustomUserDetailsService userDetailsService;
 
-    @MockitoBean
-    private AppointmentService appointmentService;
+        @MockitoBean
+        private AppointmentService appointmentService;
 
-    private String createToken(String email, String role) {
+        @MockitoBean
+        private UserService userService;
 
-        when(userDetailsService.loadUserByUsername(email))
-                .thenReturn(org.springframework.security.core.userdetails.User.builder()
-                        .username(email)
-                        .password("password")
-                        .roles(role)
-                        .build());
+        private String createToken(String email, String role) {
 
-        return jwtService.generateToken(email);
-    }
+                when(userDetailsService.loadUserByUsername(email))
+                                .thenReturn(org.springframework.security.core.userdetails.User.builder()
+                                                .username(email)
+                                                .password("password")
+                                                .roles(role)
+                                                .build());
 
-    @Test
-    void shouldAllowClientToAccessOwnAppointments() throws Exception {
+                return jwtService.generateToken(email);
+        }
 
-        String token = createToken("client@test.com", "CLIENT");
+        @Test
+        void shouldAllowClientToAccessOwnAppointments() throws Exception {
 
-        when(appointmentService.myAppointments()).thenReturn(List.of());
+                String token = createToken("client@test.com", "CLIENT");
 
-        mockMvc.perform(get("/appointments/me")
-                .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
-    }
+                when(appointmentService.myAppointments()).thenReturn(List.of());
 
-    @Test
-    void shouldDenyAdminAccessToOwnAppointmentsEndpoint() throws Exception {
+                mockMvc.perform(get("/appointments/me")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isOk());
+        }
 
-        String token = createToken("admin@test.com", "ADMIN");
+        @Test
+        void shouldDenyAdminAccessToOwnAppointmentsEndpoint() throws Exception {
 
-        mockMvc.perform(get("/appointments/me")
-                .header("Authorization", "Bearer " + token))
-                .andExpect(status().isForbidden());
-    }
+                String token = createToken("admin@test.com", "ADMIN");
 
-    @Test
-    void shouldAllowAdminToAccessAllAppointments() throws Exception {
+                mockMvc.perform(get("/appointments/me")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isForbidden());
+        }
 
-        String token = createToken("admin@test.com", "ADMIN");
+        @Test
+        void shouldAllowAdminToAccessAllAppointments() throws Exception {
 
-        when(appointmentService.all()).thenReturn(List.of());
+                String token = createToken("admin@test.com", "ADMIN");
 
-        mockMvc.perform(get("/appointments")
-                .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
-    }
+                when(appointmentService.all()).thenReturn(List.of());
 
-    @Test
-    void shouldDenyClientAccessToAllAppointmentsEndpoint() throws Exception {
+                mockMvc.perform(get("/appointments")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isOk());
+        }
 
-        String token = createToken("client@test.com", "CLIENT");
+        @Test
+        void shouldDenyClientAccessToAllAppointmentsEndpoint() throws Exception {
 
-        mockMvc.perform(get("/appointments")
-                .header("Authorization", "Bearer " + token))
-                .andExpect(status().isForbidden());
-    }
+                String token = createToken("client@test.com", "CLIENT");
 
-    @Test
-    void shouldAllowClientToCreateAppointment() throws Exception {
+                mockMvc.perform(get("/appointments")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isForbidden());
+        }
 
-        String token = createToken("client@test.com", "CLIENT");
+        @Test
+        void shouldAllowClientToCreateAppointment() throws Exception {
 
-        mockMvc.perform(post("/appointments")
-                .header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .content("""
-                        {
-                            "appointmentTime": "2030-12-01T10:00:00"
-                        }
-                        """))
-                .andExpect(status().isCreated());
-    }
+                String token = createToken("client@test.com", "CLIENT");
 
-    @Test
-    void shouldAllowAdminToCreateAppointmentForClient() throws Exception {
+                mockMvc.perform(post("/appointments")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "appointmentTime": "2030-12-01T10:00:00"
+                                                }
+                                                """))
+                                .andExpect(status().isCreated());
+        }
 
-        String token = createToken("admin@test.com", "ADMIN");
+        @Test
+        void shouldAllowAdminToCreateAppointmentForClient() throws Exception {
 
-        mockMvc.perform(post("/appointments")
-                .header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .content("""
-                        {
-                            "appointmentTime": "2030-12-01T10:00:00",
-                            "clientId": 2
-                        }
-                        """))
-                .andExpect(status().isCreated());
-    }
+                String token = createToken("admin@test.com", "ADMIN");
+
+                mockMvc.perform(post("/appointments")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "appointmentTime": "2030-12-01T10:00:00",
+                                                    "clientId": 2
+                                                }
+                                                """))
+                                .andExpect(status().isCreated());
+        }
+
+        @Test
+        void shouldAllowAdminToAccessAllClients() throws Exception {
+
+                String token = createToken("admin@test.com", "ADMIN");
+
+                when(userService.findAllClients()).thenReturn(List.of(
+                                new UserResponse(1L, "Client Test", "client@test.com")));
+
+                mockMvc.perform(get("/users")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isOk());
+        }
+
+        @Test
+        void shouldDenyClientAccessToAllClients() throws Exception {
+
+                String token = createToken("client@test.com", "CLIENT");
+
+                mockMvc.perform(get("/users")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void shouldReturnUnauthorizedWhenAccessingUsersWithoutToken() throws Exception {
+
+                mockMvc.perform(get("/users"))
+                                .andExpect(status().isUnauthorized());
+        }
 }
