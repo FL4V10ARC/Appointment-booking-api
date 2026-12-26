@@ -50,5 +50,8 @@ jobs:
       - name: Grant permission to Maven Wrapper
         run: chmod +x mvnw
 
+      - name: Prepare application properties
+        run: cp src/main/resources/application.properties.example src/main/resources/application.properties
+
       - name: Run tests
         run: ./mvnw -B -ntp test
