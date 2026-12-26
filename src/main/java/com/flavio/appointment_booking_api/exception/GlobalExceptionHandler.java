@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 
@@ -59,6 +60,17 @@ public class GlobalExceptionHandler {
                                 HttpStatus.BAD_REQUEST,
                                 "Bad Request",
                                 "Invalid request body",
+                                request);
+        }
+
+        @ExceptionHandler(DataIntegrityViolationException.class)
+        public ResponseEntity<ApiError> handleDataIntegrity(
+                        DataIntegrityViolationException ex,
+                        HttpServletRequest request) {
+                return buildError(
+                                HttpStatus.CONFLICT,
+                                "Conflict",
+                                "The request conflicts with existing data",
                                 request);
         }
 
