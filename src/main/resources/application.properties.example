@@ -1,6 +1,21 @@
-spring.datasource.url=jdbc:postgresql://localhost:5432/appointment_booking
-spring.datasource.username=postgres
-spring.datasource.password=SUA_SENHA_AQUI
+spring.application.name=appointment-booking-api
+spring.config.import=optional:file:.env[.properties]
 
-jwt.secret=SEU_SECRET_AQUI
-jwt.expiration=86400000
+spring.datasource.url=${DB_URL}
+spring.datasource.username=${DB_USERNAME}
+spring.datasource.password=${DB_PASSWORD}
+
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+
+spring.flyway.enabled=true
+spring.flyway.locations=classpath:db/migration
+
+server.port=${PORT:8080}
+
+jwt.secret=${JWT_SECRET}
+jwt.expiration=${JWT_EXPIRATION:86400000}
+
+springdoc.api-docs.path=/v3/api-docs
+springdoc.swagger-ui.path=/swagger-ui.html
