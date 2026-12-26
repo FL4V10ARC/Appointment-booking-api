@@ -6,6 +6,8 @@
  
 JWT authentication · Role-based access control · Real business rules · Automated tests
  
+[![CI](https://github.com/FL4V10ARC/Appointment-booking-api/actions/workflows/ci.yml/badge.svg)](https://github.com/FL4V10ARC/Appointment-booking-api/actions/workflows/ci.yml)
+ 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
@@ -67,7 +69,7 @@ flowchart LR
 | Tests | JUnit 5, Mockito, MockMvc |
 | Documentation | SpringDoc OpenAPI (Swagger UI) |
 | Infrastructure | Docker Compose |
-| Build | Maven |
+| Build and CI | Maven, GitHub Actions |
  
 ---
  
@@ -80,6 +82,7 @@ flowchart LR
 | Book | `POST /appointments` | For themselves | For a client |
 | View own appointments | `GET /appointments/me` | ✅ | ❌ |
 | View the whole schedule | `GET /appointments` | ❌ | ✅ |
+| List clients | `GET /users` | ❌ | ✅ |
 | Cancel | `DELETE /appointments/{id}` | Own only | Any |
  
 > [!NOTE]
@@ -174,7 +177,7 @@ The response `UPDATE 1` confirms the change. Type `\q` to exit and log in to use
  
 ## Endpoints
  
-Appointment routes require the `Authorization: Bearer <token>` header.
+Except for registration and login, every route requires the `Authorization: Bearer <token>` header.
  
 <details>
 <summary><b>Register and log in</b></summary>
@@ -201,6 +204,30 @@ Content-Type: application/json
 ```
  
 Login returns the JWT in the `token` field.
+ 
+</details>
+ 
+<details>
+<summary><b>List clients</b></summary>
+ 
+ADMIN uses this route to find the `clientId` when booking on behalf of a client:
+ 
+```http
+GET /users
+Authorization: Bearer <token>
+```
+ 
+Response `200 OK`:
+ 
+```json
+[
+  {
+    "id": 2,
+    "name": "João",
+    "email": "joao@email.com"
+  }
+]
+```
  
 </details>
  
@@ -305,12 +332,12 @@ With the application running, open `http://localhost:8080/swagger-ui/index.html`
  
 | Suite | What is verified |
 |---|---|
-| **AppointmentService** | Creation by CLIENT and ADMIN, missing or forbidden `clientId`, past dates, time slot conflicts and cancellation permissions |
+| **AppointmentService** | Creation by CLIENT and ADMIN, missing, non-existent or forbidden `clientId`, past dates, time slot conflicts and cancellation permissions |
 | **UserService** | Registration, duplicate email, login, invalid password and non-existent user |
 | **JWT authentication** | Valid, missing, invalid, expired, wrongly signed tokens and tokens from another user |
 | **Permissions** | Routes allowed and blocked for CLIENT and ADMIN |
  
-The startup test uses the Docker Compose PostgreSQL database, so it must be running.
+The startup test uses the Docker Compose PostgreSQL database, so it must be running. GitHub Actions runs every test on each push and pull request to `main`.
  
 ---
  

@@ -6,6 +6,8 @@
  
 Autenticação JWT · Controle de acesso por perfil · Regras de negócio reais · Testes automatizados
  
+[![CI](https://github.com/FL4V10ARC/Appointment-booking-api/actions/workflows/ci.yml/badge.svg)](https://github.com/FL4V10ARC/Appointment-booking-api/actions/workflows/ci.yml)
+ 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
@@ -67,7 +69,7 @@ flowchart LR
 | Testes | JUnit 5, Mockito, MockMvc |
 | Documentação | SpringDoc OpenAPI (Swagger UI) |
 | Infraestrutura | Docker Compose |
-| Build | Maven |
+| Build e CI | Maven, GitHub Actions |
  
 ---
  
@@ -80,6 +82,7 @@ flowchart LR
 | Agendar | `POST /appointments` | Para si | Para um cliente |
 | Ver os próprios agendamentos | `GET /appointments/me` | ✅ | ❌ |
 | Ver toda a agenda | `GET /appointments` | ❌ | ✅ |
+| Listar os clientes | `GET /users` | ❌ | ✅ |
 | Cancelar | `DELETE /appointments/{id}` | Só os próprios | Qualquer um |
  
 > [!NOTE]
@@ -174,7 +177,7 @@ A resposta `UPDATE 1` confirma a mudança. Digite `\q` para sair e faça login p
  
 ## Endpoints
  
-As rotas de agendamento exigem o cabeçalho `Authorization: Bearer <token>`.
+Com exceção do cadastro e do login, todas as rotas exigem o cabeçalho `Authorization: Bearer <token>`.
  
 <details>
 <summary><b>Cadastro e login</b></summary>
@@ -201,6 +204,30 @@ Content-Type: application/json
 ```
  
 O login devolve o token JWT no campo `token`.
+ 
+</details>
+ 
+<details>
+<summary><b>Listar clientes</b></summary>
+ 
+O ADMIN usa esta rota para descobrir o `clientId` ao agendar em nome de um cliente:
+ 
+```http
+GET /users
+Authorization: Bearer <token>
+```
+ 
+Resposta `200 OK`:
+ 
+```json
+[
+  {
+    "id": 2,
+    "name": "João",
+    "email": "joao@email.com"
+  }
+]
+```
  
 </details>
  
@@ -305,12 +332,12 @@ Com a aplicação rodando, acesse `http://localhost:8080/swagger-ui/index.html`.
  
 | Conjunto | O que é verificado |
 |---|---|
-| **AppointmentService** | Criação por CLIENT e por ADMIN, `clientId` ausente ou indevido, data passada, conflito de horário e permissões de cancelamento |
+| **AppointmentService** | Criação por CLIENT e por ADMIN, `clientId` ausente, inexistente ou indevido, data passada, conflito de horário e permissões de cancelamento |
 | **UserService** | Cadastro, e-mail duplicado, login, senha inválida e usuário inexistente |
 | **Autenticação JWT** | Token válido, ausente, inválido, expirado, com assinatura incorreta ou de outro usuário |
 | **Permissões** | Rotas permitidas e bloqueadas para CLIENT e ADMIN |
  
-O teste de inicialização usa o PostgreSQL do Docker Compose, por isso o banco precisa estar rodando.
+O teste de inicialização usa o PostgreSQL do Docker Compose, por isso o banco precisa estar rodando. O GitHub Actions executa todos os testes a cada push e pull request na `main`.
  
 ---
  
@@ -327,3 +354,4 @@ Estudante de Engenharia de Software · Desenvolvedor Backend Java
 [![Email](https://img.shields.io/badge/Email-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:flaviocarvalho9029@gmail.com)
  
 </div>
+ 
